@@ -4,6 +4,8 @@ import { mkdtemp, mkdir, writeFile, rm, symlink, realpath, readFile } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Duplex } from 'node:stream';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { findFfmpeg, request, main } from '../bin/tab-recorder.mjs';
 
 async function temporary(t) {
@@ -196,8 +198,6 @@ test('numeric --tab picks the owner among several hosts matching --profile', asy
 });
 
 test('runs main when the bin is invoked through a symlink like npm link creates', async () => {
-  const { execFile } = await import('node:child_process');
-  const { fileURLToPath } = await import('node:url');
   const dir = await mkdtemp(join(tmpdir(), 'tab-recorder-link-'));
   try {
     const link = join(dir, 'tab-recorder');
