@@ -194,3 +194,20 @@ test('numeric --tab picks the owner among several hosts matching --profile', asy
   assert.equal((await f.run(['start', '--tab', '7', '--profile', 'Work'])).routed, ID_B);
   await assert.rejects(f.run(['start', '--tab', 'active', '--profile', 'Work']), /--profile Work matches 2 browser profiles/);
 });
+
+test('runs main when the bin is invoked through a symlink like npm link creates', async () => {
+  const { execFile } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const dir = await mkdtemp(join(tmpdir(), 'tab-recorder-link-'));
+  try {
+    const link = join(dir, 'tab-recorder');
+    await symlink(fileURLToPath(new URL('../bin/tab-recorder.mjs', import.meta.url)), link);
+    const result = await new Promise((done) => {
+      execFile(process.execPath, [link, 'encode', join(dir, 'missing')], (error, stdout, stderr) => done({ code: error?.code ?? 0, stdout, stderr }));
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /ENOENT/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
