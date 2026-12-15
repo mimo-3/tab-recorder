@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import net from 'node:net';
 import { mkdir, writeFile, unlink, access, realpath, stat, readdir } from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { constants, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -199,7 +199,12 @@ export async function main(argv, { dir = hostsDir, connect, config = loadConfig,
   return request(command, options, selectSessionHost(hosts, options).path, connect);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// npm link and npm install -g install the bin as a symlink, so compare real paths.
+function realOrResolved(path) {
+  try { return realpathSync(path); } catch { return resolve(path); }
+}
+
+if (process.argv[1] && realOrResolved(process.argv[1]) === realOrResolved(fileURLToPath(import.meta.url))) {
   try { console.log(JSON.stringify(await main(process.argv.slice(2)), null, 2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

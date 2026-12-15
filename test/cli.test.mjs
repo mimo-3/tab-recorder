@@ -4,6 +4,8 @@ import { mkdtemp, mkdir, writeFile, rm, symlink, realpath, readFile } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Duplex } from 'node:stream';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { findFfmpeg, request, main } from '../bin/tab-recorder.mjs';
 
 async function temporary(t) {
@@ -193,4 +195,19 @@ test('numeric --tab picks the owner among several hosts matching --profile', asy
   f.hosts[ID_B] = profileHost(ID_B, { name: 'Work', dir: 'Profile 1', tabs: [{ id: 7 }] });
   assert.equal((await f.run(['start', '--tab', '7', '--profile', 'Work'])).routed, ID_B);
   await assert.rejects(f.run(['start', '--tab', 'active', '--profile', 'Work']), /--profile Work matches 2 browser profiles/);
+});
+
+test('runs main when the bin is invoked through a symlink like npm link creates', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tab-recorder-link-'));
+  try {
+    const link = join(dir, 'tab-recorder');
+    await symlink(fileURLToPath(new URL('../bin/tab-recorder.mjs', import.meta.url)), link);
+    const result = await new Promise((done) => {
+      execFile(process.execPath, [link, 'encode', join(dir, 'missing')], (error, stdout, stderr) => done({ code: error?.code ?? 0, stdout, stderr }));
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /ENOENT/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
